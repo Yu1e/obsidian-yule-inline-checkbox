@@ -118,10 +118,7 @@ The JavaScript codes for inserting/toggling checkboxes and smart digits are prov
 ## License
 MIT
 
-## Support
-This plugin was created entirely by Claude (AI) upon request and under the guidance of the user.
-
-### Contributing
+## Contributing
 This plugin will not be submitted to the official Obsidian plugin directory. If you find it useful, please feel free to fork it and publish your own version.
 
 The author does not plan to actively develop this plugin. You are free to:
@@ -242,10 +239,7 @@ The author does not plan to actively develop this plugin. You are free to:
 ## Лицензия
 MIT
 
-## Поддержка
-Плагин полностью создан Claude по запросу и под руководством пользователя.
-
-### Участие в разработке
+## Участие в разработке
 Этот плагин не будет отправлен в официальный каталог плагинов Obsidian. Если он кажется вам полезным — форкайте и публикуйте свою версию.
 
 Автор не планирует активно развивать этот плагин. Вы можете свободно:
