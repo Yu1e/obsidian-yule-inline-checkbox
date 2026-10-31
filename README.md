@@ -4,6 +4,12 @@
 
 # Inline Checkboxes — Obsidian Plugin
 
+> ⚠️ **Written entirely by Claude or another AI model** (Claude is Anthropic's AI assistant). No human has reviewed the code line by line. Use at your own risk.
+> ⚠️ **Написано полностью Клодом или другой ИИ-моделью** (Клод — ИИ-ассистент Anthropic). Построчной проверки кода человеком не было. Используйте на свой риск.
+
+<details>
+<summary><b>🇬🇧 English</b></summary>
+
 This plugin transforms Unicode characters into stylized, interactive pseudo-checkboxes and numbered markers within a paragraph. **Note:** These checkboxes are NOT tasks and are not recognized by Obsidian or task plugins; they are purely for visual organization.
 
 ## Features
@@ -123,9 +129,10 @@ The author does not plan to actively develop this plugin. You are free to:
 - Create your own versions with additional features.
 - Share improvements with the community.
 
----
+</details>
 
-# Inline Checkboxes — плагин для Obsidian
+<details>
+<summary><b>🇷🇺 Русский</b></summary>
 
 Плагин превращает Unicode-символы в стилизованные интерактивные псевдо-флажки и нумерованные маркеры внутри абзаца. Внимание! Флажки не являются задачами и не учитываются Обсидианом и плагинами задач, это чисто визуальное оформление.
 
@@ -166,7 +173,7 @@ The author does not plan to actively develop this plugin. You are free to:
 3. Поместите скачанные файлы в эту папку.
 4. Включите плагин в **Настройки → Сторонние плагины**.
 
-Через плагин BRAT
+### Через плагин BRAT
 1. Установите плагин BRAT.
 2. В настройках BRAT нажмите Add Beta plugin.
 3. Вставьте ссылку на этот репозиторий: https://github.com/Yu1e/obsidian-yule-inline-checkbox
@@ -192,7 +199,7 @@ The author does not plan to actively develop this plugin. You are free to:
 |:---------:|----------|
 | `[ ]` | Не начато |
 | `[ю]` | В работе |
-| `[+]` | Готово, см. |
+| `[+]` | Готово, см. заметки |
 | `[-]` | Отказ (текст зачёркнут) |
 | `[а]` | Срочно |
 | `[!]` | Важно |
@@ -210,6 +217,22 @@ The author does not plan to actively develop this plugin. You are free to:
 
 ## Настройка оформления
 Для изменения цветов и размеров редактируйте переменные в начале файла `styles.css`:
+
+```css
+:root {
+  /* Checkbox Colors */
+  --cb-empty:      #FF8C00;
+  --cb-done:       #556b2f;
+  --cb-progress:   #FFA500;
+  --cb-cancelled:  #808080;
+  --cb-important:  #CC0000;
+  --cb-question:   #DFA000;
+
+  /* Circled Digits */
+  --cb-digit-color: #e040fb;
+  --cb-digit2-color: #d4b0e0; /* For 10-20 */
+}
+```
 
 ### Использование с Note Toolbar
 Коды для вставки и переключения флажков и умных цифр прилагается отдельно: 
@@ -229,3 +252,5 @@ MIT
 - Адаптировать код под свои нужды.
 - Создавать собственные версии с дополнительными функциями.
 - Делиться улучшениями с сообществом.
+
+</details>
