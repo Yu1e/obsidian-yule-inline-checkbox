@@ -58,6 +58,7 @@ Use these for priorities, numbered steps, or ratings. You no longer need to trac
 ## Usage
 
 ### Commands (Command Palette)
+- `Переключить задачу, маркер и текст` — cycle through task, completed task, list item and plain text.
 - `Insert or toggle checkbox` — insert or switch a checkbox.
 - `Insert or toggle circled digit` — insert the next sequential digit or toggle an existing one.
 
@@ -112,9 +113,9 @@ To change colors and sizes, edit the variables at the beginning of the `styles.c
 ```
 
 ### Integration with Note Toolbar
-The JavaScript codes for inserting/toggling checkboxes and smart digits are provided separately: 
-- [Checkbox button script](https://github.com/Yu1e/obsidian-yule-inline-checkbox/blob/7da7281e1785e958c9cc8f1dc5a82f4074a5d581/checkboxes-button-for-note-toolbar-plugin)
-- [Smart digit button script](https://github.com/Yu1e/obsidian-yule-inline-checkbox/blob/7da7281e1785e958c9cc8f1dc5a82f4074a5d581/digits-button-for-note-toolbar-plugin)
+In 4.0.0 replace both old Note Toolbar scripts with these command calls, or select the commands directly. Reload Obsidian once. Enter now continues flags and digits in Live Preview without a toolbar click.
+- [Checkbox button script](./checkboxes-button-for-note-toolbar-plugin)
+- [Smart digit button script](./digits-button-for-note-toolbar-plugin)
 
 ## License
 MIT
@@ -180,6 +181,7 @@ The author does not plan to actively develop this plugin. You are free to:
 ## Использование
 
 ### Команды (палитра команд)
+- `Переключить задачу, маркер и текст` — переключить состояние задачи или вид строки.
 - `Insert or toggle checkbox` — вставить/переключить флажок.
 - `Insert or toggle circled digit` — вставить следующую по порядку цифру или переключить существующую.
 
@@ -235,9 +237,9 @@ The author does not plan to actively develop this plugin. You are free to:
 ```
 
 ### Использование с Note Toolbar
-Коды для вставки и переключения флажков и умных цифр прилагается отдельно: 
-- [кнопка для флажков](https://github.com/Yu1e/obsidian-yule-inline-checkbox/blob/7da7281e1785e958c9cc8f1dc5a82f4074a5d581/checkboxes-button-for-note-toolbar-plugin)
-- [кнопка для цифр](https://github.com/Yu1e/obsidian-yule-inline-checkbox/blob/7da7281e1785e958c9cc8f1dc5a82f4074a5d581/digits-button-for-note-toolbar-plugin)
+В 4.0.0 замените старые скрипты кнопок на вызовы команд по ссылкам ниже или выберите сами команды в Note Toolbar. Один раз перезапустите Obsidian. В Live Preview клавиша Enter продолжает флажки и цифры сразу после загрузки плагина.
+- [кнопка для флажков](./checkboxes-button-for-note-toolbar-plugin)
+- [кнопка для цифр](./digits-button-for-note-toolbar-plugin)
 
 ## Лицензия
 MIT

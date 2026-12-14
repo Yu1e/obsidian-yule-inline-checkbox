@@ -102,10 +102,15 @@ class IconWidget extends WidgetType {
     const s = document.createElement('span');
     s.className = `inline-icon icon-${this.cls}`;
     s.dataset.icon = this.icon;
+    const digit = DIGIT_CYCLE.includes(this.icon);
+    if (digit) s.dataset.yicDigit = String(this.pos);
     fillIcon(s, this.icon);
 
     s.addEventListener('click', (e) => {
       e.preventDefault();
+      // В Live Preview мышь обрабатывается на pointerup ровно один раз.
+      if (digit && e.detail > 0 && (!e.pointerType || e.pointerType === "mouse") &&
+          view.dom.closest(".markdown-source-view.is-live-preview")) return;
       const next = getNextIcon(this.icon);
       view.dispatch({
         changes: { from: this.pos, to: this.pos + this.len, insert: next }
@@ -204,123 +209,216 @@ const ext = ViewPlugin.fromClass(
    ФУНКЦИИ ДЛЯ КОМАНД
    ═══════════════════════════════════════════════ */
 
-function toggleOrInsert(editor, icons) {
-  const c = editor.getCursor();
-  const line = editor.getLine(c.line);
+const pos = (line, ch) => ({ line, ch });
+const digitAt = n => DIGIT_CYCLE[n % DIGIT_CYCLE.length];
 
-  let found = null, pos = -1, foundIdx = -1;
-
-  for (let p = c.ch; p >= Math.max(0, c.ch - 5); p--) {
-    for (let i = 0; i < icons.length; i++) {
-      if (line.substring(p, p + icons[i].length) === icons[i]) {
-        found = icons[i]; pos = p; foundIdx = i;
-        break;
-      }
-    }
-    if (found) break;
-  }
-
-  if (found) {
-    const next = icons[(foundIdx + 1) % icons.length];
-    let end = pos + found.length;
-    while (end < line.length && (line.charCodeAt(end) === 0xFE0E || line.charCodeAt(end) === 0xFE0F)) end++;
-    editor.replaceRange(next, { line: c.line, ch: pos }, { line: c.line, ch: end });
-    editor.setCursor({ line: c.line, ch: pos + next.length });
-  } else {
-    let ws = c.ch;
-    while (ws > 0 && !" \t,".includes(line[ws - 1])) ws--;
-    editor.replaceRange(icons[0] + " ", { line: c.line, ch: ws });
-    editor.setCursor({ line: c.line, ch: ws + icons[0].length + 1 });
-  }
+function parseFlag(text) {
+  const m = /^([ \t]*)(.)([\uFE0E\uFE0F]?)( ?)/.exec(text);
+  if (!m || !CHECKBOX_CYCLE.includes(m[2])) return null;
+  return { start: m[1].length, end: m[0].length };
 }
 
-function findAllDigits(text) {
-  const result = [];
-  for (let ch = 0; ch < text.length; ch++) {
-    for (const icon of DIGIT_CYCLE) {
-      if (text.substring(ch, ch + icon.length) === icon) {
-        result.push({ pos: ch, icon, idx: DIGIT_CYCLE.indexOf(icon), len: icon.length });
-        ch += icon.length - 1;
-        break;
-      }
+function toggleFlag(ed) {
+  const from = ed.getCursor("from"), to = ed.getCursor("to");
+  const last = to.line - (to.ch === 0 && to.line > from.line ? 1 : 0);
+  if (last > from.line) {
+    const lines = [];
+    for (let i = from.line; i <= last; i++) {
+      const t = ed.getLine(i);
+      lines.push(!t.trim() || parseFlag(t) ? t : t.replace(/^[ \t]*/, "$&▢ "));
     }
+    const begin = pos(from.line, 0);
+    ed.replaceRange(lines.join("\n"), begin, pos(last, ed.getLine(last).length));
+    ed.setSelection(begin, pos(last, lines[lines.length - 1].length));
+    return;
+  }
+  const c = ed.getCursor(), text = ed.getLine(c.line);
+  for (let at = c.ch; at >= Math.max(0, c.ch - 5); at--) {
+    if (!CHECKBOX_CYCLE.includes(text[at])) continue;
+    let end = at + 1;
+    while (/[\uFE0E\uFE0F]/.test(text[end] ?? "")) end++;
+    const next = getNextIcon(text[at]);
+    ed.replaceRange(next + (text[end] === " " ? "" : " "), pos(c.line, at), pos(c.line, end));
+    ed.setCursor(pos(c.line, at + next.length + 1));
+    return;
+  }
+  let ws = c.ch;
+  while (ws > 0 && !" \t,".includes(text[ws - 1])) ws--;
+  ed.replaceRange("▢ ", pos(c.line, ws));
+  ed.setCursor(pos(c.line, ws + 2));
+}
+
+// Отступ и флажок остаются перед номером, включая нестандартные статусы.
+function parseDigit(text) {
+  const m = /^([ \t]*)(?:([-+*]|\d+[.)])([ \t]+)\[([^\]\r\n])\]([ \t]+|$))?/u.exec(text);
+  const start = m[0].length;
+  const task = !!m[2];
+  const prefix = m[0] + (task && !m[5] ? " " : "");
+  const next = task ? m[1] + m[2] + m[3] + "[ ]" + (m[5] || " ") : prefix;
+  const idx = DIGIT_CYCLE.indexOf(text[start]);
+  const end = idx < 0 ? start : start + 1 + /^[\uFE0E\uFE0F]* ?/.exec(text.slice(start + 1))[0].length;
+  return { start, prefix, next, idx, end, task };
+}
+
+function digitMarkers(text) {
+  const result = [];
+  for (const m of text.matchAll(/[①-⑳➉][\uFE0E\uFE0F]*/g)) {
+    const idx = DIGIT_CYCLE.indexOf(m[0][0]);
+    if (idx >= 0) result.push({ at: m.index, len: m[0].length, idx });
   }
   return result;
 }
 
-function recalcRight(editor, lineNum, digits, startPos, startIdx) {
-  let offset = 0;
-  for (const digit of digits) {
-    if (digit.pos < startPos) continue;
-    const newPos = digit.pos + offset;
-    const newIcon = DIGIT_CYCLE[startIdx % DIGIT_CYCLE.length];
-    startIdx++;
-    const current = editor.getLine(lineNum).substring(newPos, newPos + digit.len);
-    if (current === digit.icon) {
-      editor.replaceRange(
-        newIcon,
-        { line: lineNum, ch: newPos },
-        { line: lineNum, ch: newPos + digit.len }
-      );
-      offset += newIcon.length - digit.len;
+// Увеличить выбранную цифру либо вставить новую. Пересчитать цифры справа.
+function rebuildDigits(text, items, target) {
+  let out = "", offset = 0, cursor = 0, n = null;
+  for (const item of items) {
+    out += text.slice(offset, item.at);
+    if (item === target) n = item.idx + (item.len ? 1 : 0);
+    out += digitAt(n === null ? item.idx : n++);
+    offset = item.at + item.len;
+    if (text[offset] !== " ") out += " ";
+    if (item === target) cursor = out.length + (text[offset] === " " ? 1 : 0);
+  }
+  return { updated: out + text.slice(offset), cursor };
+}
+
+function changeDigit(ed, line, text, items, target) {
+  const { updated, cursor } = rebuildDigits(text, items, target);
+  ed.replaceRange(updated, pos(line, 0), pos(line, ed.getLine(line).length));
+  ed.setCursor(pos(line, cursor));
+}
+
+function smartInsertDigit(ed) {
+  const from = ed.getCursor("from"), to = ed.getCursor("to");
+  const last = to.line - (to.ch === 0 && to.line > from.line ? 1 : 0);
+  const first = parseDigit(ed.getLine(from.line));
+  if (last > from.line || (first.task && ed.somethingSelected())) {
+    const lines = [];
+    let n = 0;
+    for (let i = from.line; i <= last; i++) {
+      const t = ed.getLine(i), p = parseDigit(t);
+      lines.push(t.trim() ? p.prefix + digitAt(n++) + " " + t.slice(p.end) : t);
     }
+    const begin = pos(from.line, 0);
+    ed.replaceRange(lines.join("\n"), begin, pos(last, ed.getLine(last).length));
+    ed.setSelection(begin, pos(last, lines[lines.length - 1].length));
+    return;
+  }
+
+  const c = ed.getCursor(), line = c.line;
+  let text = ed.getLine(line);
+  const p = parseDigit(text), items = digitMarkers(text);
+  let ws = c.ch;
+  while (ws > 0 && !" \t,".includes(text[ws - 1])) ws--;
+  if (p.task) ws = Math.max(ws, p.start);
+  const near = items.filter(d => d.at <= c.ch && c.ch - d.at <= 5).pop()
+    ?? items.find(d => d.at === ws || (d.at === p.start && c.ch <= p.start));
+  if (near) return changeDigit(ed, line, text, items, near);
+
+  const left = items.filter(d => d.at < ws);
+  let idx = 0;
+  if (left.length) idx = Math.max(...left.map(d => d.idx)) + 1;
+  else if (ws <= p.start) {
+    for (let i = line - 1; i >= 0; i--) {
+      const t = ed.getLine(i);
+      if (!t.trim()) continue;
+      idx = parseDigit(t).idx + 1;
+      break;
+    }
+  }
+  if (p.task && p.prefix.length > p.start) {
+    text = p.prefix;
+    ws = text.length;
+  }
+  const insert = { at: ws, len: 0, idx };
+  items.splice(left.length, 0, insert);
+  changeDigit(ed, line, text, items, insert);
+}
+
+function liveEditor(app, e) {
+  const ed = app.workspace.activeEditor?.editor ?? app.workspace.activeLeaf?.view?.editor;
+  const root = e.target?.closest?.(".markdown-source-view.is-live-preview .cm-editor");
+  return root && root === ed?.cm?.dom ? ed : null;
+}
+
+function continueLine(app, e) {
+  if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.defaultPrevented) return;
+  const ed = liveEditor(app, e);
+  if (!ed || ed.somethingSelected() || e.target.ownerDocument.querySelector(".suggestion-container")) return;
+  const c = ed.getCursor(), text = ed.getLine(c.line);
+  const flag = parseFlag(text);
+  const p = flag || parseDigit(text);
+  if ((!flag && p.idx < 0) || c.ch < p.end) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (!text.slice(p.end).trim()) {
+    ed.replaceRange("", pos(c.line, p.start), pos(c.line, text.length));
+    ed.setCursor(pos(c.line, p.start));
+    return;
+  }
+  const prefix = flag ? text.slice(0, flag.start) + "▢ " : p.next + digitAt(p.idx + 1) + " ";
+  ed.replaceRange("\n" + prefix, c);
+  ed.setCursor(pos(c.line + 1, prefix.length));
+  if (flag) return;
+  let n = p.idx + 2;
+  for (let i = c.line + 2; i < ed.lineCount(); i++) {
+    const t = ed.getLine(i);
+    if (!t.trim()) continue;
+    const m = parseDigit(t);
+    if (m.idx <= 0) break;
+    const want = digitAt(n++) + " ";
+    if (t.slice(m.start, m.end) !== want)
+      ed.replaceRange(want, pos(i, m.start), pos(i, m.end));
   }
 }
 
-function smartInsertDigit(editor) {
-  const c = editor.getCursor();
-  const line = editor.getLine(c.line);
-  const allDigits = findAllDigits(line);
-
-  // Ищем цифру рядом с курсором
-  let nearFound = null, nearPos = -1, nearFoundIdx = -1;
-  for (let p = c.ch; p >= Math.max(0, c.ch - 5); p--) {
-    for (let i = 0; i < DIGIT_CYCLE.length; i++) {
-      if (line.substring(p, p + DIGIT_CYCLE[i].length) === DIGIT_CYCLE[i]) {
-        nearFound = DIGIT_CYCLE[i]; nearPos = p; nearFoundIdx = i;
-        break;
-      }
-    }
-    if (nearFound) break;
+/* Координата из виджета остаётся доступной при перерисовке строки. */
+function registerInlineHandlers(plugin, win) {
+  // Убрать обработчики старых кнопок при переходе с 3.x без перезапуска.
+  win.__yuleDigitsController?.abort();
+  for (const [type, key] of [["keydown", "__yuleFlagsEnter"], ["keydown", "__yuleDigitsEnter"], ["click", "__yuleDigitsClick"]]) {
+    if (typeof win[key] === "function") win.removeEventListener(type, win[key], true);
   }
-
-  if (nearFound) {
-    // Переключаем и пересчитываем правее
-    const next = DIGIT_CYCLE[(nearFoundIdx + 1) % DIGIT_CYCLE.length];
-    let end = nearPos + nearFound.length;
-    while (end < line.length && (line.charCodeAt(end) === 0xFE0E || line.charCodeAt(end) === 0xFE0F)) end++;
-    editor.replaceRange(next, { line: c.line, ch: nearPos }, { line: c.line, ch: end });
-
-    const rightDigits = allDigits.filter(f => f.pos > nearPos);
-    recalcRight(editor, c.line, rightDigits, nearPos + next.length, nearFoundIdx + 2);
-    editor.setCursor({ line: c.line, ch: nearPos + next.length });
-
-  } else {
-    // Вставляем новую
-    const leftDigits = allDigits.filter(f => f.pos < c.ch);
-    const rightDigits = allDigits.filter(f => f.pos >= c.ch);
-
-    let insertIdx;
-    if (leftDigits.length === 0) {
-      insertIdx = 0;
-    } else {
-      const maxLeft = leftDigits.reduce((a, b) => a.idx > b.idx ? a : b);
-      insertIdx = maxLeft.idx + 1;
-    }
-
-    const toInsert = DIGIT_CYCLE[insertIdx % DIGIT_CYCLE.length];
-
-    let ws = c.ch;
-    while (ws > 0 && !" \t,".includes(line[ws - 1])) ws--;
-
-    editor.replaceRange(toInsert + " ", { line: c.line, ch: ws });
-
-    const insertedLen = toInsert.length + 1;
-    const shiftedRight = rightDigits.map(d => ({ ...d, pos: d.pos + insertedLen }));
-    recalcRight(editor, c.line, shiftedRight, ws + insertedLen, insertIdx + 1);
-
-    editor.setCursor({ line: c.line, ch: ws + toInsert.length + 1 });
-  }
+  const listen = (type, fn) => plugin.registerDomEvent(win, type, fn, { capture: true });
+  let press = null;
+  const modified = e => e.shiftKey || e.ctrlKey || e.altKey || e.metaKey;
+  listen("keydown", e => continueLine(plugin.app, e));
+  listen("pointerdown", e => {
+    press = null;
+    if (e.pointerType !== "mouse" || e.button !== 0 || modified(e)) return;
+    const span = e.target?.closest?.(".inline-icon[data-yic-digit]");
+    if (!span || span.closest("a, button, input, .cm-link, .cm-hmd-internal-link")) return;
+    const root = span.closest(".markdown-source-view.is-live-preview .cm-editor");
+    const cm = root && EditorView.findFromDOM(root);
+    if (!cm) return;
+    const at = Number(span.dataset.yicDigit);
+    const doc = cm.state.doc;
+    if (!Number.isInteger(at) || at < 0 || at >= doc.length) return;
+    const row = doc.lineAt(at);
+    const items = digitMarkers(row.text);
+    const target = items.find(m => m.at === at - row.from && DIGIT_CYCLE[m.idx] === span.dataset.icon);
+    if (!target) return;
+    press = { cm, doc, row, items, target, x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  const moved = e => press.id !== e.pointerId || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4;
+  listen("pointermove", e => { if (press && moved(e)) press = null; });
+  listen("pointercancel", () => { press = null; });
+  listen("blur", e => { if (e.target === win) press = null; });
+  listen("pointerup", e => {
+    const hit = press && !moved(e) ? press : null;
+    press = null;
+    if (!hit || e.button !== 0 || modified(e)) return;
+    const { cm, doc, row, items, target } = hit;
+    if (cm.state.doc !== doc || !cm.state.selection.main.empty || !cm.dom.isConnected) return;
+    plugin.taskMenu.hide();
+    const { updated, cursor } = rebuildDigits(row.text, items, target);
+    cm.dispatch({
+      changes: { from: row.from, to: row.to, insert: updated },
+      selection: { anchor: row.from + cursor },
+      userEvent: "input.yic-digit"
+    });
+  });
 }
 
 /* ═══════════════════════════════════════════════
@@ -788,7 +886,7 @@ class InlineCheckboxPlugin extends Plugin {
       id: 'toggle-checkbox',
       name: 'Insert or toggle checkbox',
       editorCallback: (editor) => {
-        toggleOrInsert(editor, CHECKBOX_CYCLE);
+        toggleFlag(editor);
       }
     });
 
@@ -804,6 +902,7 @@ class InlineCheckboxPlugin extends Plugin {
   /* Перехват щелчка по чекбоксу задачи и наведение — в фазе захвата,
      раньше обработчиков Obsidian, которые переключают [ ] ↔ [x] */
   registerTaskHandlers(win) {
+    registerInlineHandlers(this, win);
     const menu = this.taskMenu;
     const opts = { capture: true };
 
