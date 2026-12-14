@@ -131,6 +131,9 @@ function buildDecorations(view) {
     const line = doc.line(i);
     const text = line.text;
 
+    if (/^[ \t]*[①-⑨➉⑪-⑳][\uFE0E\uFE0F]*[ \t]+\S/.test(text)) {
+      decs.push(Decoration.line({ class: "yic-digit-line" }).range(line.from));
+    }
     for (let ch = 0; ch < text.length; ch++) {
       for (const icon of allIcons) {
         if (text.substring(ch, ch + icon.length) === icon) {
@@ -155,12 +158,43 @@ function buildDecorations(view) {
   return Decoration.set(decs);
 }
 
+/* Измеряем отступ до первого слова с учётом шрифта, пробелов и размера цифры. */
+function measureDigits(view) {
+  const result = [];
+  if (!view.dom.closest(".markdown-source-view.is-live-preview")) return result;
+  for (const el of view.contentDOM.querySelectorAll(".cm-line.yic-digit-line")) {
+    const line = view.state.doc.lineAt(view.posAtDOM(el, 0));
+    const prefix = /^[ \t]*[①-⑨➉⑪-⑳][\uFE0E\uFE0F]*[ \t]+/.exec(line.text);
+    if (!prefix) continue;
+    const a = view.coordsAtPos(line.from, 1);
+    const b = view.coordsAtPos(line.from + prefix[0].length, 1);
+    if (!a || !b || b.top >= a.bottom || b.bottom <= a.top) continue;
+    const width = Math.abs(b.left - a.left) / (view.scaleX || 1);
+    if (width > 0) result.push([el, width + "px"]);
+  }
+  return result;
+}
+
 const ext = ViewPlugin.fromClass(
   class {
-    constructor(v) { this.decorations = buildDecorations(v); }
+    constructor(v) {
+      this.decorations = buildDecorations(v);
+      this.measure = {
+        read: measureDigits,
+        write: entries => {
+          for (const [el, width] of entries) {
+            if (el.style.getPropertyValue("--yic-digit-offset") !== width)
+              el.style.setProperty("--yic-digit-offset", width);
+          }
+        }
+      };
+      v.requestMeasure(this.measure);
+    }
     update(u) {
       if (u.docChanged || u.viewportChanged)
         this.decorations = buildDecorations(u.view);
+      if (u.docChanged || u.viewportChanged || u.geometryChanged || u.focusChanged)
+        u.view.requestMeasure(this.measure);
     }
   },
   { decorations: (v) => v.decorations }
@@ -294,19 +328,18 @@ function smartInsertDigit(editor) {
    ═══════════════════════════════════════════════ */
 
 /* Круг по щелчку */
-const TASK_CYCLE = [" ", "ю", "+", "-"];
+const TASK_CYCLE = [" ", "+", "-", "x"];
 
-/* Пункты меню при наведении, в этом порядке */
 const TASK_STATES = [
+  ["и", "ИИ"],
+  ["=", "Пауза"],
+  ["?", "Вопрос"],
+  ["!", "Важно"],
+  ["а", "Срочно"],
+  ["+", "Готово"],
   [" ", "Не начато"],
   ["ю", "В работе"],
-  ["+", "Готово, см."],
   ["-", "Отказ"],
-  ["а", "Срочно"],
-  ["!", "Важно"],
-  ["?", "Вопрос"],
-  ["=", "Пауза"],
-  ["и", "Работает ИИ"],
   ["x", "Закрыто"]
 ];
 
@@ -325,6 +358,35 @@ const TASK_LINE_RE = /^((?:[ \t]*>)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[)([^\]])\
 const LIST_RE = /^((?:[ \t]*>)*)([ \t]*)([-*+]|\d{1,9}[.)])(?:[ \t]+|$)(?:\[([^\]])\](?=[ \t]|$))?/;
 const QUOTE_RE = /^((?:[ \t]*>)*)([ \t]*)/;
 const FENCE_RE = /^(?:[ \t]*>)*[ \t]*(```|~~~)/;
+
+/* Отдельный цикл клавиатуры. Меняем только префикс пункта. */
+function taskPrefixChange(text) {
+  const start = QUOTE_RE.exec(text)[0].length;
+  const marker = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)/.exec(text.slice(start));
+  if (!marker) return { start, end: start, insert: "- [ ] " };
+  const at = start + marker[0].length;
+  const box = /^\[([^\]])\](?:[ \t]|$)/.exec(text.slice(at));
+  if (!box) return { start, end: at, insert: "" };
+  if (box[1] === "+") return { start: at, end: at + box[0].length, insert: "" };
+  return { start: at + 1, end: at + 2, insert: "+" };
+}
+
+function cycleTaskLines(editor) {
+  const rows = new Set();
+  for (const { anchor, head } of editor.listSelections()) {
+    const [a, b] = anchor.line <= head.line ? [anchor, head] : [head, anchor];
+    const last = b.line > a.line && b.ch === 0 ? b.line - 1 : b.line;
+    for (let i = a.line; i <= last; i++) rows.add(i);
+  }
+  const changes = [];
+  for (const line of [...rows].sort((a, b) => a - b)) {
+    const text = editor.getLine(line);
+    if (rows.size > 1 && !text.trim()) continue;
+    const { start, end, insert } = taskPrefixChange(text);
+    changes.push({ from: { line, ch: start }, to: { line, ch: end }, text: insert });
+  }
+  if (changes.length) editor.transaction({ changes });
+}
 
 function visualWidth(ws, tabSize) {
   let w = 0;
@@ -711,6 +773,16 @@ class InlineCheckboxPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("window-open", (_w, win) => this.registerTaskHandlers(win)));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.taskMenu.hide()));
     this.registerEvent(this.app.workspace.on("layout-change", () => this.taskMenu.hide()));
+
+    this.addCommand({
+      id: 'cycle-task-line',
+      name: 'Переключить задачу, маркер и текст',
+      editorCheckCallback: (checking, editor) => {
+        if (!editor.cm?.dom?.closest(".markdown-source-view.is-live-preview")) return false;
+        if (!checking) cycleTaskLines(editor);
+        return true;
+      }
+    });
 
     this.addCommand({
       id: 'toggle-checkbox',

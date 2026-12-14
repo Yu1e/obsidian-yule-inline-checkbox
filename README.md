@@ -75,7 +75,7 @@ The plugin also styles regular Markdown tasks in Live Preview. This replaces the
 |:-----:|---------|
 | `[ ]` | Not started |
 | `[ю]` | In progress |
-| `[+]` | Done, see notes |
+| `[+]` | Done |
 | `[-]` | Rejected (text is struck through) |
 | `[а]` | Urgent |
 | `[!]` | Important |
@@ -84,7 +84,8 @@ The plugin also styles regular Markdown tasks in Live Preview. This replaces the
 | `[и]` | AI is working |
 | `[x]` | Closed |
 
-- **Click** on a task checkbox cycles `[ ] → [ю] → [+] → [-] → [ ]`; any other state goes to `[ ]`.
+- **Click** on a task checkbox cycles `[ ] → [+] → [-] → [x] → [ ]`; any other state goes to `[ ]`.
+- **Live Preview** — wrapped lines align with the text after a leading circled digit. Bind `Переключить задачу, маркер и текст` in Hotkeys to cycle through `- [ ] text` → `- [+] text` → `- text` → `text` → `- [ ] text`. Other task states advance to done.
 - **Hover menu** — after a short delay a list of all states opens; for checkboxes `▢☑◧…` the list is the same, for circled digits it is a 4 × 5 grid.
 - **Numbering** — tasks are numbered per nesting level, sub-tasks as `1.1`, `1.2.1` and so on. A list with a single item gets no number. Tasks in ordered lists (`1.`) are not numbered.
 - **Digits inside tasks** — `①–⑨` use the size from `--cb-digit-task-size`.
@@ -196,16 +197,18 @@ The author does not plan to actively develop this plugin. You are free to:
 |:---------:|----------|
 | `[ ]` | Не начато |
 | `[ю]` | В работе |
-| `[+]` | Готово, см. заметки |
+| `[+]` | Готово |
 | `[-]` | Отказ (текст зачёркнут) |
 | `[а]` | Срочно |
 | `[!]` | Важно |
 | `[?]` | Вопрос |
 | `[=]` | Пауза |
-| `[и]` | Работает ИИ |
+| `[и]` | ИИ |
 | `[x]` | Закрыто |
 
-- **Щелчок** по чекбоксу задачи переключает `[ ] → [ю] → [+] → [-] → [ ]`, любое другое состояние сменяется на `[ ]`.
+- **Щелчок** по чекбоксу задачи переключает `[ ] → [+] → [-] → [x] → [ ]`, любое другое состояние сменяется на `[ ]`.
+- **Live Preview** — строки переноса выравниваются по тексту после цифры в кружке в начале абзаца.
+- **Клавиатура** — назначьте сочетание команде «Переключить задачу, маркер и текст» в настройках горячих клавиш. Цикл для каждой выбранной строки — `- [ ] текст` → `- [+] текст` → `- текст` → `текст` → `- [ ] текст`. Остальные статусы переходят в «Готово».
 - **Меню при наведении** — через короткую паузу открывается список всех состояний; для флажков `▢☑◧…` тоже список, для цифр в кружках — сетка 4 × 5.
 - **Нумерация** — задачи нумеруются отдельно на каждом уровне вложенности, подзадачи вида `1.1`, `1.2.1`. У списка из одного пункта номера нет. Задачи в нумерованных списках (`1.`) не нумеруются.
 - **Цифры внутри задач** — `①–⑨` берут размер из `--cb-digit-task-size`.

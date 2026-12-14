@@ -127,6 +127,12 @@
    ЦИФРЫ В КРУЖКЕ  ①–⑩
    ============================================= */
 
+/* Только абзацы с цифрой в начале, только Live Preview. */
+.markdown-source-view.is-live-preview .cm-content .cm-line.yic-digit-line {
+  margin-inline-start: var(--yic-digit-offset, 0px);
+  text-indent: calc(0px - var(--yic-digit-offset, 0px));
+}
+
 .icon-digit {
   font-size: var(--cb-digit-size) !important;
   color: var(--cb-digit-color) !important;
