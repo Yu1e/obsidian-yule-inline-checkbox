@@ -127,10 +127,32 @@
    ЦИФРЫ В КРУЖКЕ  ①–⑩
    ============================================= */
 
-/* Только абзацы с цифрой в начале, только Live Preview. */
+/* Live Preview. Резервируем место для номера и пробела до ввода текста.
+   Внешние поля, отступы темы и обычные абзацы остаются нетронутыми. */
 .markdown-source-view.is-live-preview .cm-content .cm-line.yic-digit-line {
-  margin-inline-start: var(--yic-digit-offset, 0px);
-  text-indent: calc(0px - var(--yic-digit-offset, 0px));
+  --yic-slot: 1.16em;
+  --yic-gap: 0.34em;
+  box-sizing: border-box;
+  border-inline-start: calc(var(--yic-slot) + var(--yic-gap)) solid transparent;
+}
+
+.markdown-source-view.is-live-preview .cm-line.yic-digit-line .yic-digit-slot {
+  display: inline-block;
+  box-sizing: border-box;
+  font-size: inherit;
+  inline-size: var(--yic-slot);
+  margin-inline-start: calc(0em - var(--yic-slot) - var(--yic-gap));
+  text-align: start;
+  text-indent: 0;
+  white-space: nowrap;
+}
+
+.markdown-source-view.is-live-preview .cm-line.yic-digit-line .yic-digit-gap {
+  display: inline-block;
+  font-size: inherit;
+  inline-size: var(--yic-gap);
+  white-space: pre;
+  text-indent: 0;
 }
 
 .icon-digit {

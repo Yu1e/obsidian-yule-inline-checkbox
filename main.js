@@ -90,12 +90,13 @@ function fillIcon(s, icon) {
 }
 
 class IconWidget extends WidgetType {
-  constructor(icon, cls, pos, len) {
+  constructor(icon, cls, pos, len, leading = false) {
     super();
     this.icon = icon;
     this.cls = cls;
     this.pos = pos;
     this.len = len;
+    this.leading = leading;
   }
 
   toDOM(view) {
@@ -116,10 +117,18 @@ class IconWidget extends WidgetType {
         changes: { from: this.pos, to: this.pos + this.len, insert: next }
       });
     });
-    return s;
+    if (!this.leading) return s;
+    // Ширина колонки зависит от шрифта строки, а не от размера самого глифа.
+    const slot = s.ownerDocument.createElement("span");
+    slot.className = "yic-digit-slot";
+    slot.appendChild(s);
+    return slot;
   }
 
-  eq(o) { return this.icon === o.icon && this.pos === o.pos; }
+  eq(o) {
+    return this.icon === o.icon && this.pos === o.pos &&
+      this.len === o.len && this.leading === o.leading;
+  }
   ignoreEvent() { return false; }
 }
 
@@ -136,7 +145,10 @@ function buildDecorations(view) {
     const line = doc.line(i);
     const text = line.text;
 
-    if (/^[ \t]*[①-⑨➉⑪-⑳][\uFE0E\uFE0F]*[ \t]+\S/.test(text)) {
+    // Одинаковая разметка для «② » и «② текст». Не затрагиваем задачи.
+    const prefix = /^([ \t]*)[①-⑨➉⑪-⑳][\uFE0E\uFE0F]*[ \t]/.exec(text);
+    const leadingAt = prefix ? prefix[1].length : -1;
+    if (prefix) {
       decs.push(Decoration.line({ class: "yic-digit-line" }).range(line.from));
     }
     for (let ch = 0; ch < text.length; ch++) {
@@ -151,9 +163,13 @@ function buildDecorations(view) {
           }
           decs.push(
             Decoration.replace({
-              widget: new IconWidget(icon, cls, from, len),
+              widget: new IconWidget(icon, cls, from, len, ch === leadingAt),
             }).range(from, from + len)
           );
+          if (ch === leadingAt) {
+            // Пробел остаётся в документе и доступен для редактирования.
+            decs.push(Decoration.mark({ class: "yic-digit-gap" }).range(from + len, from + len + 1));
+          }
           ch += len - 1;
           break;
         }
@@ -163,43 +179,12 @@ function buildDecorations(view) {
   return Decoration.set(decs);
 }
 
-/* Измеряем отступ до первого слова с учётом шрифта, пробелов и размера цифры. */
-function measureDigits(view) {
-  const result = [];
-  if (!view.dom.closest(".markdown-source-view.is-live-preview")) return result;
-  for (const el of view.contentDOM.querySelectorAll(".cm-line.yic-digit-line")) {
-    const line = view.state.doc.lineAt(view.posAtDOM(el, 0));
-    const prefix = /^[ \t]*[①-⑨➉⑪-⑳][\uFE0E\uFE0F]*[ \t]+/.exec(line.text);
-    if (!prefix) continue;
-    const a = view.coordsAtPos(line.from, 1);
-    const b = view.coordsAtPos(line.from + prefix[0].length, 1);
-    if (!a || !b || b.top >= a.bottom || b.bottom <= a.top) continue;
-    const width = Math.abs(b.left - a.left) / (view.scaleX || 1);
-    if (width > 0) result.push([el, width + "px"]);
-  }
-  return result;
-}
-
 const ext = ViewPlugin.fromClass(
   class {
-    constructor(v) {
-      this.decorations = buildDecorations(v);
-      this.measure = {
-        read: measureDigits,
-        write: entries => {
-          for (const [el, width] of entries) {
-            if (el.style.getPropertyValue("--yic-digit-offset") !== width)
-              el.style.setProperty("--yic-digit-offset", width);
-          }
-        }
-      };
-      v.requestMeasure(this.measure);
-    }
+    constructor(v) { this.decorations = buildDecorations(v); }
     update(u) {
       if (u.docChanged || u.viewportChanged)
         this.decorations = buildDecorations(u.view);
-      if (u.docChanged || u.viewportChanged || u.geometryChanged || u.focusChanged)
-        u.view.requestMeasure(this.measure);
     }
   },
   { decorations: (v) => v.decorations }
